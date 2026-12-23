@@ -1,0 +1,29 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SENTINEL</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>body{background:#0b0f1a;color:#e2e8f0;font-family:system-ui;margin:auto;max-width:1000px;padding:16px}
+.box{background:#161d2e;border-radius:10px;padding:14px;margin:10px 0;overflow-x:auto}#banner{font-size:20px;font-weight:600}
+td,th{padding:4px 10px;text-align:left}</style></head><body>
+<h2>SENTINEL monitoring</h2>
+<div class="box" id="banner">Waiting for data</div>
+<div class="box" id="info"></div>
+<div class="box">Training label: <select id="lab"><option value="">not recording</option><option>normal</option><option>authorized</option><option>accidental</option><option>suspicious</option><option>equipment_tamper</option></select></div>
+<div class="box"><canvas id="c1" height="90"></canvas></div><div class="box"><canvas id="c2" height="90"></canvas></div>
+<div class="box"><table id="log"></table></div>
+<script>
+const names=["Normal","Low","High","Critical"],colors=["#22c55e","#eab308","#f97316","#ef4444"];
+const mk=(id,label,color)=>new Chart(document.getElementById(id),{type:"line",data:{labels:[],datasets:[{label,data:[],borderColor:color,pointRadius:0}]},options:{animation:false}});
+const c1=mk("c1","Acceleration max deviation (g)","#00e5ff"),c2=mk("c2","Severity level","#ff3860");
+lab.onchange=()=>fetch("/api/label",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({label:lab.value})});
+async function poll(){
+ try{const d=await (await fetch("/api/event-history")).json(),e=d.events,l=e[e.length-1];
+ if(!l)return;
+ const on=d.now-l.ts<6,f=l.features;
+ banner.textContent=(on?"":"OFFLINE, last: ")+"Level "+l.level+" "+names[l.level]+(l.prediction?" | "+l.prediction:"");
+ banner.style.color=on?colors[l.level]:"#64748b";
+ info.textContent="RFID: "+["no card","VERIFIED","NOT VERIFIED"][f.rfid]+(l.uid?" ("+l.uid+")":"")+" | IMU "+(f.imu_fault?"FAULT":"OK")+(d.model?"":" | no model yet, local rules only");
+ for(const [c,v] of [[c1,e.map(x=>x.features.acc_maxdev)],[c2,e.map(x=>x.level)]]){c.data.labels=e.map(x=>new Date(x.ts*1000).toLocaleTimeString());c.data.datasets[0].data=v;c.update();}
+ log.innerHTML="<tr><th>Received</th><th>Level</th><th>Class</th><th>UID</th></tr>"+e.filter(x=>x.level||x.uid).slice(-12).reverse().map(x=>`<tr style="color:${colors[x.level]}"><td>${new Date(x.ts*1000).toLocaleTimeString()}</td><td>${x.level}</td><td>${x.prediction||"-"}</td><td>${x.uid||"-"}</td></tr>`).join("");
+ }catch(err){banner.textContent="Server unreachable"}
+}
+setInterval(poll,1000);
+</script></body></html>
