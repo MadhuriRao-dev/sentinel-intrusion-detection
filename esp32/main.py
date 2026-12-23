@@ -1,6 +1,6 @@
 import network, time, math, ujson, os, machine, urequests
 from machine import Pin, SPI, I2C
-from mfrc522 import MFRC522
+from esp32.mfrc522 import MFRC522
 
 SSID, PASSWORD = "YOUR_WIFI", "YOUR_PASSWORD"
 SERVER = "http://192.168.1.100:5000"
